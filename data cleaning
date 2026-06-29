@@ -1,0 +1,110 @@
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+
+# -----------------------------
+# File Paths
+# -----------------------------
+INPUT_FILE = "sales_data.csv"
+OUTPUT_FOLDER = "reports"
+
+# Create output folder if it doesn't exist
+os.makedirs(OUTPUT_FOLDER, exist_ok=True)
+
+# -----------------------------
+# Load Dataset
+# -----------------------------
+try:
+    df = pd.read_csv(INPUT_FILE)
+    print("Dataset loaded successfully.\n")
+except FileNotFoundError:
+    print(f"Error: '{INPUT_FILE}' not found.")
+    exit()
+
+print("First 5 Rows:")
+print(df.head())
+
+# -----------------------------
+# Data Cleaning
+# -----------------------------
+
+# Remove duplicate rows
+df.drop_duplicates(inplace=True)
+
+# Fill missing numeric values with 0
+numeric_cols = df.select_dtypes(include='number').columns
+df[numeric_cols] = df[numeric_cols].fillna(0)
+
+# Fill missing text values with 'Unknown'
+text_cols = df.select_dtypes(include='object').columns
+df[text_cols] = df[text_cols].fillna("Unknown")
+
+# Standardize text columns
+for col in text_cols:
+    df[col] = df[col].astype(str).str.strip().str.title()
+
+# Convert Date column if available
+if "Date" in df.columns:
+    df["Date"] = pd.to_datetime(df["Date"], errors="coerce")
+
+print("\nData Cleaning Completed Successfully.")
+
+# -----------------------------
+# Summary Statistics
+# -----------------------------
+summary = df.describe(include='all')
+
+print("\nSummary Statistics:")
+print(summary)
+
+# -----------------------------
+# Sales by Region Report
+# -----------------------------
+if "Region" in df.columns and "Sales" in df.columns:
+
+    sales_report = df.groupby("Region")["Sales"].sum().sort_values(ascending=False)
+
+    print("\nSales by Region:")
+    print(sales_report)
+
+    # -----------------------------
+    # Visualization
+    # -----------------------------
+    plt.figure(figsize=(8,5))
+    sales_report.plot(kind='bar', color='skyblue')
+    plt.title("Sales by Region")
+    plt.xlabel("Region")
+    plt.ylabel("Total Sales")
+    plt.xticks(rotation=45)
+    plt.tight_layout()
+
+    chart_path = os.path.join(OUTPUT_FOLDER, "sales_by_region.png")
+    plt.savefig(chart_path)
+    plt.show()
+
+else:
+    print("\nColumns 'Region' and 'Sales' not found. Skipping sales report.")
+
+# -----------------------------
+# Export Reports
+# -----------------------------
+cleaned_file = os.path.join(OUTPUT_FOLDER, "Cleaned_Data.xlsx")
+summary_file = os.path.join(OUTPUT_FOLDER, "Summary_Report.xlsx")
+
+df.to_excel(cleaned_file, index=False)
+
+with pd.ExcelWriter(summary_file, engine="openpyxl") as writer:
+    summary.to_excel(writer, sheet_name="Summary")
+
+    if "Region" in df.columns and "Sales" in df.columns:
+        sales_report.to_excel(writer, sheet_name="Sales by Region")
+
+print("\nFiles Saved Successfully!")
+print("--------------------------------")
+print(f"Cleaned Data : {cleaned_file}")
+print(f"Summary Report : {summary_file}")
+
+if "Region" in df.columns and "Sales" in df.columns:
+    print(f"Chart : {chart_path}")
+
+print("\nAutomation Completed Successfully!")
